@@ -21,6 +21,9 @@ opt-level = "z"
 default = []
 
 experimental = ["esp-idf-svc/experimental"]
+# Workaround for the ESP32-C3 Mini v1 broken antenna design; reduces TX power to
+# avoid signal reflections that corrupt frames and cause auth failures.
+esp32_c3_mini = []
 
 [dependencies]
 log = "0.4"

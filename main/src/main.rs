@@ -24,8 +24,9 @@ const MQTT_USER: &str = env!("MQTT_USER");
 const MQTT_PASS: &str = env!("MQTT_PASS");
 
 const LOOP_DELAY_MS: u32 = 100;
-const WIFI_CHECK_INTERVAL: u32 = 50; // ~5 s
-const STATUS_PUBLISH_INTERVAL: u32 = 600; // ~10 s
+const WIFI_CHECK_INTERVAL: u32 = 50;    // ~5 s
+const SENSOR_PUBLISH_INTERVAL: u32 = 600; // ~60 s
+const STATUS_PUBLISH_INTERVAL: u32 = 6000; // ~10 min
 
 fn log_publish_result(name: &str, result: Result<u32, EspError>) {
     match result {
@@ -75,6 +76,7 @@ fn main() -> anyhow::Result<()> {
     let mut wifi_connected = true;
     let mut mqtt_connected = true;
     let mut loops_since_wifi_check = 0u32;
+    let mut loops_since_reading = SENSOR_PUBLISH_INTERVAL;
     let mut loops_since_status = 0u32;
 
     log::info!("Entering main loop");
@@ -106,14 +108,17 @@ fn main() -> anyhow::Result<()> {
         mqtt_connected = mqtt_now;
 
         // Take, publish readings
-        let reading_result = sensor.take_reading(&mut delay);
+        if loops_since_reading >= SENSOR_PUBLISH_INTERVAL {
+            let reading_result = sensor.take_reading(&mut delay);
 
-        match reading_result {
-            Ok(reading) => {
-                mqtt.publish_fahrenheit(reading.temperature_fahrenheit())?;
-                mqtt.publish_relative_humidity(reading.humidity())?;
+            match reading_result {
+                Ok(reading) => {
+                    mqtt.publish_fahrenheit(reading.temperature_fahrenheit())?;
+                    mqtt.publish_relative_humidity(reading.humidity())?;
+                }
+                Err(e) => log::error!("Failed to read from DHT20: {:?}", e),
             }
-            Err(e) => log::error!("Failed to read from DHT20: {:?}", e),
+            loops_since_reading = 0;
         }
 
         // --- Periodic status heartbeat ---
@@ -126,6 +131,7 @@ fn main() -> anyhow::Result<()> {
         }
 
         loops_since_wifi_check += 1;
+        loops_since_reading += 1;
         loops_since_status += 1;
         FreeRtos::delay_ms(LOOP_DELAY_MS);
     }

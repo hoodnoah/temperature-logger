@@ -5,6 +5,8 @@ use esp_idf_svc::{
     sys::{esp, esp_wifi_sta_get_ap_info, wifi_ap_record_t, EspError},
     wifi::{AuthMethod, BlockingWifi, ClientConfiguration, Configuration, EspWifi},
 };
+#[cfg(feature = "esp32_c3_mini")]
+use esp_idf_svc::sys::esp_wifi_set_max_tx_power;
 
 pub struct WifiHandler<'a> {
     wifi: BlockingWifi<EspWifi<'a>>,
@@ -29,10 +31,11 @@ impl<'a> WifiHandler<'a> {
 
         wifi.start()?;
 
-        // ESP32-C3 Super Mini v1 has a broken antenna design; reducing TX power
+        // ESP32-C3 Mini v1 has a broken antenna design; reducing TX power
         // avoids signal reflections that corrupt frames and cause auth failures.
         // 34 = 8.5 dBm in quarter-dBm units.
-        // esp!(unsafe { esp_wifi_set_max_tx_power(34) })?;
+        #[cfg(feature = "esp32_c3_mini")]
+        esp!(unsafe { esp_wifi_set_max_tx_power(34) })?;
 
         Ok(Self { wifi })
     }
