@@ -1,0 +1,4 @@
+[workspace]
+members = ["lib","main"]
+default-members = ["main"]
+resolver = "2"
